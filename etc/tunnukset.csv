@@ -181,7 +181,6 @@ First North ; S ; NETUM ; Netum Group; 1 ; EUR
 First North ; S ; NXTMH ; Nexstim ; 1 ; EUR
 First North ; S ; NORRH ; Norrhydro ; 1 ; EUR
 First North ; S ; PALLAS ; Pallas Air ; 1 ; EUR
-First North ; S ; PIIPPO ; Piippo ; 1 ; EUR
 First North ; S ; ARVOSK ; Pohjanmaan Arvo ; 1 ; EUR
 First North ; S ; SFOODS ; Solar Foods ; 1 ; EUR
 First North ; S ; SPINN ; Spinnova ; 1 ; EUR
@@ -1070,6 +1069,7 @@ vanhat osakkeet ; X ; PANAS ; Panostaja A ; 1
 vanhat osakkeet ; X ; PANBS ; Panostaja B ; 1
 vanhat osakkeet ; X ; PAR1S ; Partek ; 1
 vanhat osakkeet ; X ; PARTNE1 ; Partnera ; 1 ; EUR
+vanhat osakkeet ; X ; PIIPPO ; Piippo ; 1 ; EUR
 vanhat osakkeet ; X ; PKC1V ; PKC Group ; 1 ; EUR
 vanhat osakkeet ; X ; POS1V ; Perlos ; 1
 vanhat osakkeet ; X ; PICAS ; PI-Consulting A ; 1
