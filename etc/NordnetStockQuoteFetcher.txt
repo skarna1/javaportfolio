@@ -97,7 +97,7 @@ LUMO Lumo Kodit Oyj
 LUOTEA Luotea Plc
 MANTA Mandatum Oyj
 MEKKO Marimekko Corporation
-MARAS Martela Oyj A
+MARAS Martela Oyj
 MERUS Merus Power Oyj
 METSA Metsä Board Oyj A
 METSB Metsä Board Oyj B
@@ -186,6 +186,7 @@ UNIAV United Bankers Oyj
 UPM UPM-Kymmene Corporation
 VAIAS Vaisala Corporation A
 VALMT Valmet Corporation
+VARJO Varjo Technologies Oyj
 VERK Verkkokauppa.com Oyj
 VIAFIN Viafin Service Oyj
 VINCIT Vincit Oyj
