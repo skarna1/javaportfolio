@@ -9,7 +9,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
-import java.io.PrintWriter;
+import java.nio.file.Paths;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
@@ -695,14 +695,9 @@ public class PortfolioDocument {
 
 	private void writeStockToCsv(String ticker, String name, String sector, String type,
 	                             int priceDivider, String ccy, String country) {
-		String filename = "etc/tunnukset.csv";
 		try {
-			PrintWriter writer = new PrintWriter(new OutputStreamWriter(
-					new FileOutputStream(filename, true), "UTF-8"));
-			String line = sector + " ; " + type + " ; " + ticker + " ; " + name + " ; " +
-					priceDivider + " ; " + ccy + " ; " + country;
-			writer.println(line);
-			writer.close();
+			StockFileWriter.insertCsvStock(Paths.get("etc/tunnukset.csv"), ticker, name, sector,
+					type, priceDivider, ccy, country);
 		} catch (IOException e) {
 			JOptionPane.showMessageDialog(frame, "Virhe kirjoitettaessa tunnukset.csv: " + e.getMessage());
 			e.printStackTrace();
@@ -710,13 +705,8 @@ public class PortfolioDocument {
 	}
 
 	private void writeStockToNordnetFile(String ticker, String name) {
-		String filename = "etc/NordnetStockQuoteFetcher.txt";
 		try {
-			PrintWriter writer = new PrintWriter(new OutputStreamWriter(
-					new FileOutputStream(filename, true), "UTF-8"));
-			String line = ticker + " " + name;
-			writer.println(line);
-			writer.close();
+			StockFileWriter.insertNordnetStock(Paths.get("etc/NordnetStockQuoteFetcher.txt"), ticker, name);
 		} catch (IOException e) {
 			JOptionPane.showMessageDialog(frame, "Virhe kirjoitettaessa NordnetStockQuoteFetcher.txt: " + e.getMessage());
 			e.printStackTrace();
