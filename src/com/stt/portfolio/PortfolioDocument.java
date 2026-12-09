@@ -552,6 +552,11 @@ public class PortfolioDocument {
 
 	public void updateQuoteManually() {
 		String selectedStock = portfolioView.getSelectedStock();
+		if (selectedStock == null) {
+			JOptionPane.showMessageDialog(frame,
+					"Valitse ensin arvo-osuus taulukosta");
+			return;
+		}
 
 		String ticker = portfolio.getTicker(selectedStock);
 		Stock s = portfolio.getStock(selectedStock);
@@ -561,40 +566,34 @@ public class PortfolioDocument {
 			return;
 		}
 
-		if (selectedStock != null) {
+		UpdateQuoteManuallyDialog d = new UpdateQuoteManuallyDialog(frame,
+				frame, "Päivitä noteeraus", selectedStock, ticker,
+				tickerManager);
+		if (d.isOk()) {
 
-			UpdateQuoteManuallyDialog d = new UpdateQuoteManuallyDialog(frame,
-					frame, "Päivitä noteeraus", selectedStock, ticker,
-					tickerManager);
-			if (d.isOk()) {
+			double price = d.getPrice();
 
-				double price = d.getPrice();
-
-				Updater updater = new Updater();
-				Item item = new Item();
-				item.setHigh(price);
-				item.setLow(price);
-				item.setLast(price);
-				item.setName(selectedStock);
-				item.setTicker(ticker);
-				item.setVolume(0);
-				item.setGivenDate(d.getTransactionDate());
-				item.setRate(d.getRate());
-				item.setDecimals(tickerManager.getDecimals(ticker));
-				String filename = "etc/kurssidata/" + item.getTicker() + ".csv";
-				try {
-					updater.writeToFile(filename, item);
-					redraw();
-				} catch (IOException e) {
-					// TODO Auto-generated catch block
-					e.printStackTrace();
-					JOptionPane.showMessageDialog(frame,
-							"Päivitys epäonnistui");
-				}
+			Updater updater = new Updater();
+			Item item = new Item();
+			item.setHigh(price);
+			item.setLow(price);
+			item.setLast(price);
+			item.setName(selectedStock);
+			item.setTicker(ticker);
+			item.setVolume(0);
+			item.setGivenDate(d.getTransactionDate());
+			item.setRate(d.getRate());
+			item.setDecimals(tickerManager.getDecimals(ticker));
+			String filename = "etc/kurssidata/" + item.getTicker() + ".csv";
+			try {
+				updater.writeToFile(filename, item);
+				redraw();
+			} catch (IOException e) {
+				// TODO Auto-generated catch block
+				e.printStackTrace();
+				JOptionPane.showMessageDialog(frame,
+						"Päivitys epäonnistui");
 			}
-		} else {
-			JOptionPane.showMessageDialog(frame,
-					"Valitse ensin arvo-osuus taulukosta");
 		}
 	}
 
