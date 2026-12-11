@@ -27,7 +27,7 @@ final class StockFileWriter {
 
 	static void insertNordnetStock(Path path, String ticker, String name) throws IOException {
 		String contents = Files.exists(path) ? Files.readString(path, StandardCharsets.UTF_8) : "";
-		writeAtomically(path, insertNordnetRecord(contents, ticker + " " + name, ticker));
+		writeAtomically(path, upsertNordnetRecord(contents, ticker + " " + name, ticker, name));
 	}
 
 	static String insertCsvRecord(String contents, String newLine, String sector, String ticker) {
@@ -55,12 +55,34 @@ final class StockFileWriter {
 	static String insertNordnetRecord(String contents, String newLine, String ticker) {
 		List<Line> lines = splitLines(contents);
 		for (int i = 0; i < lines.size(); i++) {
+			if (lines.get(i).text.trim().equalsIgnoreCase(newLine.trim())) {
+				return contents;
+			}
 			String existingTicker = firstToken(lines.get(i).text);
 			if (existingTicker != null && ticker.compareToIgnoreCase(existingTicker) < 0) {
 				return insertAt(lines, i, newLine);
 			}
 		}
 		return insertAt(lines, lines.size(), newLine);
+	}
+
+	static String upsertNordnetRecord(String contents, String newLine, String ticker, String name) {
+		List<Line> lines = splitLines(contents);
+		StringBuilder retainedLines = new StringBuilder();
+		for (Line line : lines) {
+			String trimmed = line.text.trim();
+			int whitespace = 0;
+			while (whitespace < trimmed.length()
+					&& !Character.isWhitespace(trimmed.charAt(whitespace))) {
+				whitespace++;
+			}
+			if (!trimmed.startsWith("#") && whitespace < trimmed.length()
+					&& trimmed.substring(whitespace).trim().equalsIgnoreCase(name.trim())) {
+				continue;
+			}
+			retainedLines.append(line.text).append(line.ending);
+		}
+		return insertNordnetRecord(retainedLines.toString(), newLine, ticker);
 	}
 
 	private static String firstToken(String line) {

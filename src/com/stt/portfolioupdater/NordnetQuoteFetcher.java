@@ -14,9 +14,20 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.file.Path;
+import java.lang.reflect.InvocationTargetException;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.concurrent.atomic.AtomicReference;
 
 import javax.xml.xpath.XPathExpressionException;
+import javax.swing.SwingUtilities;
 
+import com.google.gson.JsonParser;
+import com.stt.portfolio.Stock;
+import com.stt.portfolio.TickerManager;
+import com.stt.portfolio.gui.AddStockDialog;
+import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 
@@ -29,6 +40,19 @@ public class NordnetQuoteFetcher extends HTTPQuoteFetcher {
 	protected Boolean reportUnknownName = true;
 	protected int pages = 2;
 	protected String ccy = "EUR";
+	private static final Pattern INSTRUMENT_PATTERN = Pattern.compile(
+			"\"instrument_info\"\\s*:\\s*\\{[^}]*?\"name\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\""
+			+ "[^}]*?\"symbol\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\""
+			+ "[^}]*?\"currency\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"",
+			Pattern.DOTALL);
+
+	static record NordnetInstrument(String ticker, String currency) {
+	}
+
+	private static record ReviewedStock(String ticker, String name, String sector, String type,
+			int priceDivider, String currency, String country) {
+	}
+
 	public NordnetQuoteFetcher() {
 		tickers = new HashMap<>();
 	}
@@ -40,7 +64,7 @@ public class NordnetQuoteFetcher extends HTTPQuoteFetcher {
 	}
 
 	private void readTickersForExchange(String exchange) {
-		if (exchange == "OMXS") {
+		if ("OMXS".equals(exchange)) {
 			this.ccy = "SEK";
 			this.reportUnknownName = false;
 			this.pages=11;
@@ -61,10 +85,16 @@ public class NordnetQuoteFetcher extends HTTPQuoteFetcher {
 		try {
 			uri = new URI(getUri());
 			String query = uri.getQuery();
+			if (query == null) {
+				return "";
+			}
 			String[] parameters = query.split("&");
 			for (String parameter : parameters) {
 				if (parameter.equals("exchangeCountry=SE")) {
 					return "OMXS";
+				}
+				if (parameter.equals("exchangeCountry=FI")) {
+					return "OMXH";
 				}
 			}
 		} catch (URISyntaxException e) {
@@ -84,10 +114,11 @@ public class NordnetQuoteFetcher extends HTTPQuoteFetcher {
 		for (int page = 1; page <= this.pages; page++) {
 			String uri = getUri();
 			uri = uri.replaceAll("page=\\d{1,2}&", "page="+page+"&");
-			//System.out.println(uri);
 			try {
-				Elements elements = fetchNodes(uri, getXpath());
-				if (elements != null) {
+				Document document = fetchDocument(uri);
+				if (document != null) {
+					Map<String, NordnetInstrument> instruments = extractInstruments(document.html());
+					Elements elements = document.selectXpath(getXpath());
 					//System.out.println("Nodes : " + elements.size());
 
 					for (int i = 0; i < elements.size(); i += 11) {
@@ -97,7 +128,7 @@ public class NordnetQuoteFetcher extends HTTPQuoteFetcher {
 						String name = this.getValue(elements.get(i));
 						//System.out.println("name: " + name);
 						item.setName(name);
-						item.setTicker(getTicker(name));
+						item.setTicker(getTicker(name, instruments.get(name)));
 
 
 						try {
@@ -151,6 +182,111 @@ public class NordnetQuoteFetcher extends HTTPQuoteFetcher {
 			notFoundNames.forEach(System.out::println);
 		}
 		return items;
+	}
+
+	private String getTicker(String name, NordnetInstrument instrument) {
+		String ticker = tickers.get(name);
+		boolean missingFromNordnetMap = ticker == null;
+		if (!missingFromNordnetMap) {
+			found.put(name, true);
+		} else {
+			if (instrument == null || instrument.ticker().isBlank()) {
+				return getTicker(name);
+			}
+			ticker = instrument.ticker();
+		}
+
+		if (!isFinnishExchange()) {
+			return missingFromNordnetMap ? getTicker(name) : ticker;
+		}
+
+		String currency = instrument == null || instrument.currency().isBlank()
+				? ccy : instrument.currency();
+		String country = "Suomi";
+		Path symbolMap = Path.of(SYMBOL_MAP_FILE_FI);
+		try {
+			TickerManager tickerManager = TickerManager.createTickerManager();
+			boolean missingFromTickerFile = tickerManager.getStock(ticker) == null;
+			ReviewedStock reviewedStock = null;
+			if (missingFromTickerFile) {
+				reviewedStock = reviewNordnetStock(tickerManager, ticker, name, currency, country);
+				if (reviewedStock == null) {
+					return null;
+				}
+				ticker = reviewedStock.ticker();
+				currency = reviewedStock.currency();
+				country = reviewedStock.country();
+			}
+
+			Stock stock = tickerManager.getStock(ticker);
+			String stockName = reviewedStock == null && stock != null ? stock.getName() : name;
+			String sector = reviewedStock == null ? "Muut" : reviewedStock.sector();
+			String type = reviewedStock == null ? "S" : reviewedStock.type();
+			int priceDivider = reviewedStock == null ? 1 : reviewedStock.priceDivider();
+			if (missingFromNordnetMap || reviewedStock != null) {
+				tickerManager.registerNordnetStock(ticker, stockName, name, sector, type,
+						priceDivider, currency, country, symbolMap);
+				tickers.put(name, ticker);
+			}
+			found.put(name, true);
+			if (missingFromNordnetMap || missingFromTickerFile) {
+				System.out.println("Added Nordnet stock: " + ticker + " " + name);
+			}
+			return ticker;
+		} catch (IOException | IllegalStateException e) {
+			System.err.println("Could not register Nordnet stock " + name + " (" + ticker + ")");
+			e.printStackTrace();
+			return null;
+		}
+	}
+
+	boolean isFinnishExchange() {
+		return "OMXH".equals(getExchange());
+	}
+
+	private ReviewedStock reviewNordnetStock(TickerManager tickerManager, String ticker, String name,
+			String currency, String country) {
+		AtomicReference<ReviewedStock> reviewedStock = new AtomicReference<>();
+		Runnable showDialog = () -> {
+			AddStockDialog dialog = new AddStockDialog(null, null, "Tarkista uusi Nordnet-osake",
+					tickerManager, tickerManager.getSectors(), ticker, name, currency, country);
+			if (dialog.isOk()) {
+				reviewedStock.set(new ReviewedStock(dialog.getTicker(), dialog.getStockName(),
+						dialog.getSector(), dialog.getStockType(), dialog.getPriceDivider(),
+						dialog.getCurrency(), dialog.getCountry()));
+			}
+		};
+
+		try {
+			if (SwingUtilities.isEventDispatchThread()) {
+				showDialog.run();
+			} else {
+				SwingUtilities.invokeAndWait(showDialog);
+			}
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("Interrupted while reviewing Nordnet stock " + name, e);
+		} catch (InvocationTargetException e) {
+			throw new IllegalStateException("Could not show Nordnet stock review dialog", e.getCause());
+		}
+		return reviewedStock.get();
+	}
+
+	static Map<String, NordnetInstrument> extractInstruments(String html) {
+		Map<String, NordnetInstrument> instruments = new HashMap<>();
+		String state = html.replace("\\\"", "\"");
+		Matcher matcher = INSTRUMENT_PATTERN.matcher(state);
+		while (matcher.find()) {
+			String name = decodeJsonString(matcher.group(1));
+			String ticker = decodeJsonString(matcher.group(2));
+			String currency = decodeJsonString(matcher.group(3));
+			instruments.put(name, new NordnetInstrument(ticker, currency));
+		}
+		return instruments;
+	}
+
+	private static String decodeJsonString(String value) {
+		return JsonParser.parseString("\"" + value + "\"").getAsString();
 	}
 
 	private String getValue(Element element) {

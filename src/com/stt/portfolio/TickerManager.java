@@ -4,6 +4,7 @@ import java.io.BufferedReader;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -233,6 +234,17 @@ public class TickerManager implements I_TickerManager {
 		if (!ccy.equalsIgnoreCase("EUR")) {
 			currencies.add(ccy);
 		}
+	}
+
+	public synchronized void registerNordnetStock(String ticker, String name, String nordnetName,
+			String sector, String type, int priceDivider, String ccy, String country,
+			Path nordnetMapFile) throws IOException {
+		if (getStock(ticker) == null) {
+			StockFileWriter.insertCsvStock(Path.of(filename), ticker, name, sector, type,
+					priceDivider, ccy, country);
+			addStock(ticker, name, sector, type, priceDivider, ccy, country);
+		}
+		StockFileWriter.insertNordnetStock(nordnetMapFile, ticker.replace(' ', '_'), nordnetName);
 	}
 }
 

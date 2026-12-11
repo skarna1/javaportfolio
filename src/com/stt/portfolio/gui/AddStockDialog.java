@@ -2,6 +2,8 @@ package com.stt.portfolio.gui;
 
 import java.awt.Component;
 import java.awt.event.ActionEvent;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -22,30 +24,49 @@ public class AddStockDialog extends BaseDialog {
 
     public AddStockDialog(Component frameComp, Component locationComp, String title, 
                          I_TickerManager tickerManager, String[] sectors) {
+        this(frameComp, locationComp, title, tickerManager, sectors, "", "", "EUR", "Suomi", null);
+    }
+
+    public AddStockDialog(Component frameComp, Component locationComp, String title,
+                         I_TickerManager tickerManager, String[] sectors, String ticker,
+                         String name, String currency, String country) {
+        this(frameComp, locationComp, title, tickerManager, sectors, ticker, name, currency,
+                country, "Muut");
+    }
+
+    private AddStockDialog(Component frameComp, Component locationComp, String title,
+                           I_TickerManager tickerManager, String[] sectors, String ticker,
+                           String name, String currency, String country, String initialSector) {
         super(frameComp, locationComp, title, tickerManager);
 
         tickerField = new JTextField(FIELD_LEN);
         nameField = new JTextField(FIELD_LEN);
-        sectorList = new JComboBox<>(sectors != null ? sectors : new String[0]);
+        sectorList = new JComboBox<>(sectorsWithOtherOption(sectors));
         priceDividerField = new JTextField(FIELD_LEN);
         countryField = new JTextField(FIELD_LEN);
-        countryField.setText("Suomi"); // Default country
+        tickerField.setText(ticker);
+        nameField.setText(name);
+        countryField.setText(country);
 
         // Type combo box: Stock (S) or Option (O)
         typeList = new JComboBox<>(new String[]{"Osake (S)", "Optio (O)"});
 
         // Currency combo box - get from tickerManager
         Object[] ccys = tickerManager.getCcys();
-        String[] currencies = new String[ccys.length + 1];
-        currencies[0] = "EUR";
-        for (int i = 0; i < ccys.length; i++) {
-            currencies[i + 1] = (String) ccys[i];
+        Set<String> currencies = new LinkedHashSet<>();
+        currencies.add("EUR");
+        for (Object ccy : ccys) {
+            currencies.add((String) ccy);
         }
-        currencyList = new JComboBox<>(currencies);
-        currencyList.setSelectedItem("EUR");
+        currencies.add(currency);
+        currencyList = new JComboBox<>(currencies.toArray(new String[0]));
+        currencyList.setSelectedItem(currency);
 
         // Price divider default
         priceDividerField.setText("1");
+        if (initialSector != null) {
+            sectorList.setSelectedItem(initialSector);
+        }
 
         JLabel[] labels = new JLabel[]{
                 new JLabel("Ticker: "),
@@ -70,6 +91,17 @@ public class AddStockDialog extends BaseDialog {
 	okButton.setEnabled(true);
 
         init(labels, components);
+    }
+
+    private static String[] sectorsWithOtherOption(String[] sectors) {
+        Set<String> options = new LinkedHashSet<>();
+        if (sectors != null) {
+            for (String sector : sectors) {
+                options.add(sector);
+            }
+        }
+        options.add("Muut");
+        return options.toArray(new String[0]);
     }
 
     @Override

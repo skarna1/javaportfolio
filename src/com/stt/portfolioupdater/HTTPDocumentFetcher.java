@@ -38,16 +38,22 @@ public abstract class HTTPDocumentFetcher {
 	protected Elements fetchNodes(String uri, String xpathExpression)
 			throws XPathExpressionException {
 
+		Document doc = fetchDocument(uri);
+		if (doc == null) {
+			return null;
+		}
+
+		Elements elements = doc.selectXpath(xpathExpression);
+
+		//elements.forEach(System.out::println);
+
+		return elements;
+	}
+
+	protected Document fetchDocument(String uri) {
 		try {
-			Document doc = Jsoup.connect(uri).get();
-
-			Elements elements = doc.selectXpath(xpathExpression);
-			
-			//elements.forEach(System.out::println);
-
-			return elements;
+			return Jsoup.connect(uri).get();
 		} catch (IOException e) {
-			
 			e.printStackTrace();
 		}
 		return null;
